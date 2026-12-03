@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시계 · 날씨</title>
+<style>
+:root{
+--bg:#1b1726; --panel:#231d33; --line:#3a2f55;
+--neon:#c77dff; --cyan:#5ee7ff; --text:#ece6ff; --muted:#9b8fbf;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:transparent}
+body{font-family:-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--text);}
+.wrap{height:100vh;min-height:220px;display:grid;grid-template-columns:1.05fr 1fr;gap:10px;padding:10px;
+background:linear-gradient(135deg,#1b1726 0%,#15122a 100%);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;min-width:0}
+.label{font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.clock{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px}
+.time{font-family:"Consolas","SFMono-Regular","Courier New",monospace;font-weight:700;font-size:clamp(34px,9vw,54px);line-height:1;
+color:var(--text);text-shadow:0 0 10px rgba(199,125,255,.55),0 0 2px rgba(255,255,255,.4);white-space:nowrap}
+.time .sec{font-size:.5em;color:var(--neon);margin-left:4px}
+.ampm{font-size:13px;color:var(--cyan);font-weight:600;letter-spacing:.08em}
+.date{font-size:14px;color:var(--text);opacity:.9}
+.wx-top{display:flex;align-items:center;gap:10px;margin-top:6px}
+.wx-icon{font-size:34px;line-height:1}
+.wx-temp{font-size:30px;font-weight:700}
+.wx-desc{font-size:12px;color:var(--muted)}
+.days{margin-top:auto;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;border-top:1px dashed var(--line);padding-top:8px}
+.day{text-align:center;font-size:11px;color:var(--muted)}
+.day .i{font-size:16px;display:block;margin:2px 0}
+.day .t{color:var(--text)}
+.day .t b{color:var(--cyan);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section class="card">
+<div class="label">▶ TIME · 서울</div>
+<div class="clock">
+<div class="ampm" id="ampm">AM</div>
+<div class="time"><span id="hm">--:--</span><span class="sec" id="sec">--</span></div>
+<div class="date" id="date"></div>
+</div>
+</section>
+<section class="card">
+<div class="label">▶ WEATHER · 서울</div>
+<div class="wx-top">
+<div class="wx-icon" id="wxIcon">⏳</div>
+<div>
+<div class="wx-temp" id="wxTemp">--°</div>
+<div class="wx-desc" id="wxDesc">날씨 불러오는 중…</div>
+</div>
+</div>
+<div class="days" id="days"></div>
+</section>
+</div>
+<script>
+const WD=['일','월','화','수','목','금','토'];
+function seoulNow(){
+const s=new Date().toLocaleString('en-US',{timeZone:'Asia/Seoul'});
+return new Date(s);
+}
+function pad(n){return String(n).padStart(2,'0')}
+function tick(){
+const d=seoulNow(); let h=d.getHours();
+document.getElementById('ampm').textContent=h<12?'오전 AM':'오후 PM';
+const h12=h%12===0?12:h%12;
+document.getElementById('hm').textContent=pad(h12)+':'+pad(d.getMinutes());
+document.getElementById('sec').textContent=pad(d.getSeconds());
+document.getElementById('date').textContent=
+d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+WD[d.getDay()]+')';
+}
+tick(); setInterval(tick,1000);
+const CODE={0:['☀️','맑음'],1:['🌤️','대체로 맑음'],2:['⛅','구름 조금'],3:['☁️','흐림'],
+45:['🌫️','안개'],48:['🌫️','안개'],51:['🌦️','이슬비'],53:['🌦️','이슬비'],55:['🌦️','이슬비'],
+56:['🌧️','어는 비'],57:['🌧️','어는 비'],61:['🌧️','비'],63:['🌧️','비'],65:['🌧️','강한 비'],
+66:['🌧️','어는 비'],67:['🌧️','어는 비'],71:['🌨️','눈'],73:['🌨️','눈'],75:['❄️','많은 눈'],77:['🌨️','싸락눈'],
+80:['🌦️','소나기'],81:['🌦️','소나기'],82:['⛈️','강한 소나기'],85:['🌨️','눈 소나기'],86:['🌨️','눈 소나기'],
+95:['⛈️','뇌우'],96:['⛈️','뇌우'],99:['⛈️','뇌우']};
+function wx(c){return CODE[c]||['🌡️','-']}
+const URL_='https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978'+
+'&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min'+
+'&timezone=Asia%2FSeoul&forecast_days=6';
+function loadWeather(){
+fetch(URL_).then(r=>r.json()).then(j=>{
+const c=j.current; const [ic,ds]=wx(c.weather_code);
+document.getElementById('wxIcon').textContent=ic;
+document.getElementById('wxTemp').textContent=Math.round(c.temperature_2m)+'°C';
+const t=j.daily;
+document.getElementById('wxDesc').textContent=ds+' · 최고 '+Math.round(t.temperature_2m_max[0])+'° / 최저 '+Math.round(t.temperature_2m_min[0])+'°';
+let html='';
+for(let i=1;i<6;i++){
+const dd=new Date(t.time[i]+'T00:00:00'); const [di]=wx(t.weather_code[i]);
+html+='<div class="day">'+WD[dd.getDay()]+'<span class="i">'+di+'</span><span class="t"><b>'+
+Math.round(t.temperature_2m_max[i])+'°</b> '+Math.round(t.temperature_2m_min[i])+'°</span></div>';
+}
+document.getElementById('days').innerHTML=html;
+}).catch(()=>{
+document.getElementById('wxIcon').textContent='📡';
+document.getElementById('wxDesc').textContent='날씨를 불러오지 못했어요';
+});
+}
+loadWeather(); setInterval(loadWeather,30*60*1000);
+</script>
+</body>
+</html>
